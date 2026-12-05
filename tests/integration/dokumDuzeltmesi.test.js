@@ -135,3 +135,32 @@ describe('döküm fişi düzeltmeleri (x işaretli)', () => {
         expect((await get(dbi, `SELECT COUNT(*) n FROM logs`)).n).toBe(once.log);
     });
 });
+
+/**
+ * Dökümün özeti ile satır zinciri ÇELİŞEMEZ.
+ *
+ * Tablodaki "Kalan Bakiye" sütunu hareket defterinden gelir; özetin "Kalan paket" satırı
+ * bir zamanlar haklar tablosundaki ham değeri basıyordu. Elle yapılan düzenlemelerle o
+ * değer sapınca fiş kendi kendini yalanlıyordu: 9.900 TL kullanılmış görünürken
+ * "Kalan paket: 10.000 TL" yazıyordu. Artık özet de kullanımdan türetilir.
+ */
+describe('döküm özeti kullanımdan türetilir', () => {
+    test('Kalan paket = ilk bakiye - paketten düşülen (haklar tablosu sapsa bile)', async () => {
+        await agent.post('/api/students/create').send({
+            student_name: 'Özet Testi', parent_name: 'Veli', parent_phone: '5550001', birth_date: '2016-01-01',
+        }).then(async (r) => {
+            const id = r.body.child_id;
+            await ogrenci(id);
+            // ilk bakiye 10.000; haklar tablosundaki kalan KASITLI olarak yanlış (10.000)
+            await paket(id, 10000, 10000, 0);
+            await ziyaret('LOG-OZET-1', id, '2026-11-14', 104, { odeme: 'PAKET', fee: 0, dusen: 9000 });
+            await ziyaret('LOG-OZET-2', id, '2026-11-22', 88, { odeme: 'PAKET', fee: 0, dusen: 900 });
+
+            const st = await agent.get('/api/students/statement/' + id);
+            expect(st.body.success).toBe(true);
+            expect(st.body.kalan.paket_ilk).toBe(10000);          // ilk bakiye
+            expect(st.body.kalan.paket_dk).toBe(100);             // 10.000 - 9.900  (özet)
+            expect(st.body.kalan.paket_kayit).toBe(10000);        // ham kayıt değeri ayrıca döner
+        });
+    });
+});

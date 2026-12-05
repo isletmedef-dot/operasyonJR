@@ -2103,7 +2103,14 @@ app.get('/api/students/statement/:child_id', async (req, res) => {
                 son_tarih: hareketler.length ? hareketler[hareketler.length - 1].tarih : null
             },
             kalan: {
-                paket_dk: Number(paket.kalan_dk || 0),
+                // Dökümdeki "Kalan paket" KULLANIMDAN türetilir: ilk bakiye - paketten
+                // düşülen. Aksi hâlde satırlardaki zincir bakiyeyi bitirirken özet başka
+                // bir sayı gösterebiliyordu (haklar tablosundaki değer elle yapılan
+                // düzenlemelerle sapabiliyor) ve fiş kendi kendini yalanlıyordu:
+                // 9.900 TL kullanılmış görünürken "Kalan paket" 10.000 yazıyordu.
+                // Haklar tablosundaki ham değer ayrıca paket_kayit olarak döner.
+                paket_dk: Math.max(0, Number(paket.ilk || 0) - hareketler.reduce((a, h) => a + h.paket_dk, 0)),
+                paket_kayit: Number(paket.kalan_dk || 0),
                 // İlk verilen bakiye: dökümde "ilk 10.000 - kullanım X = kalan Y" zinciri
                 // görünsün diye döner. Aksi halde kalan bakiye havadan gelmiş gibi okunuyor.
                 paket_ilk: Number(paket.ilk || 0),
