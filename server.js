@@ -14,6 +14,7 @@ const sheetsLib = require('./lib/sheets');
 const auth = require('./lib/auth');
 const nakitPaketDuzeltmesi = require('./lib/nakit-paket-duzeltmesi');
 const dokumDuzeltmesi = require('./lib/dokum-duzeltmesi');
+const bakiyeUzlastirma = require('./lib/bakiye-uzlastirma');
 
 const app = express();
 const PORT = process.env.PORT ? Number(process.env.PORT) : 3000;
@@ -2815,7 +2816,12 @@ if (require.main === module) {
     // (yanlış ilk bakiye, silinecek kayıtlar, yanlış tutar, nakdin pakete çevrilmesi).
     // "✓" ve "?" işaretli satırlara dokunmaz. O da kendini tekrarlamaz.
     dokumDuzeltmesi.uygula({ dbGet, dbAll, dbRun, withTransaction, dbPath: DATABASE_PATH })
-        .catch((e) => console.warn('[dokum] düzeltme uygulanamadı: ' + (e && e.message)));
+        .catch((e) => console.warn('[dokum] düzeltme uygulanamadı: ' + (e && e.message)))
+        // 3. aşama: bakiye uzlaştırması — TÜM öğrenciler. Önceki düzeltmelerden SONRA
+        // çalışmalı, çünkü ilk bakiye düzeltmeleri miktar_dk'yı değiştiriyor.
+        // Kural: kalan = ilk bakiye - kullanılan. Sapma yoksa hiçbir şey yazmaz.
+        .then(() => bakiyeUzlastirma.uygula({ dbGet, dbAll, dbRun, withTransaction, dbPath: DATABASE_PATH }))
+        .catch((e) => console.warn('[uzlastirma] bakiye uzlaştırması uygulanamadı: ' + (e && e.message)));
 
     // Kasiyer arayüzü
     app.listen(PORT, '0.0.0.0', () => {
@@ -2856,6 +2862,7 @@ module.exports = {
     // tek seferlik veri düzeltmesi (testler için)
     nakitPaketDuzeltmesi,
     dokumDuzeltmesi,
+    bakiyeUzlastirma,
     drainWrites,
     dbRun,
     dbGet,
